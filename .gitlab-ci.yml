@@ -1,0 +1,127 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH'
+    - when: never
+
+stages: [validate, test, build, security, publish]
+
+default:
+  tags: [lab-ci-ephemeral]
+  interruptible: true
+
+validate:
+  stage: validate
+  cache:
+    key:
+      files: [terraform/.terraform.lock.hcl, terraform/services/.terraform.lock.hcl]
+      prefix: terraform-linux-amd64
+    paths: [.ci-cache/terraform/]
+    policy: pull-push
+  script:
+    - bash scripts/ci.sh validate
+    - bash scripts/ci.sh secrets
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 7 days
+    paths: [ci-out/security/secrets.json]
+
+unit:
+  stage: test
+  dependencies: []
+  script:
+    - bash scripts/ci.sh unit
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 7 days
+    reports:
+      junit: ci-out/junit/unit.xml
+
+integration:
+  stage: test
+  dependencies: []
+  script:
+    - bash scripts/ci.sh integration
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 7 days
+    reports:
+      junit: ci-out/junit/integration-*.xml
+
+.build-image:
+  stage: build
+  needs:
+    - {job: unit, artifacts: false}
+    - {job: integration, artifacts: false}
+  script:
+    - bash scripts/ci.sh build "$COMPONENT"
+  artifacts:
+    access: developer
+    expire_in: 7 days
+    paths:
+      - ci-out/images/${COMPONENT}.tar.gz
+      - ci-out/images/${COMPONENT}.sha256
+
+build_api:
+  extends: .build-image
+  variables:
+    COMPONENT: api
+
+build_worker:
+  extends: .build-image
+  variables:
+    COMPONENT: worker
+
+security:
+  stage: security
+  needs: [build_api, build_worker]
+  cache:
+    key: trivy-0.76.0-linux-amd64
+    paths: [.ci-cache/trivy/]
+    policy: pull-push
+  script:
+    - bash scripts/ci.sh security
+  artifacts:
+    when: always
+    access: developer
+    expire_in: 7 days
+    paths:
+      - ci-out/security/dependencies.json
+      - ci-out/security/iac.json
+      - ci-out/security/api.json
+      - ci-out/security/worker.json
+      - ci-out/security/api-secrets.json
+      - ci-out/security/worker-secrets.json
+      - ci-out/security/api.cdx.json
+      - ci-out/security/worker.cdx.json
+    reports:
+      cyclonedx: [ci-out/security/api.cdx.json, ci-out/security/worker.cdx.json]
+
+publish:
+  stage: publish
+  tags: [lab-ci-publish]
+  needs:
+    - {job: build_api, artifacts: true}
+    - {job: build_worker, artifacts: true}
+    - {job: security, artifacts: false}
+  interruptible: false
+  resource_group: registry-publish
+  environment:
+    name: registry
+    action: prepare
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true" && $ENABLE_REGISTRY_PUBLISH == "true"'
+      when: manual
+      allow_failure: false
+    - when: never
+  script:
+    - bash scripts/ci.sh publish
+  artifacts:
+    access: developer
+    expire_in: 30 days
+    paths: [ci-out/publish/images-by-digest.txt]

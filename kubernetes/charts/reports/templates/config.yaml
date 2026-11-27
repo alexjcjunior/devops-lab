@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+data:
+  REPORTS_AWS_ENDPOINT: {{ .Values.aws.endpoint | quote }}
+  REPORTS_BUCKET: {{ .Values.aws.bucket | quote }}
+  REPORTS_QUEUE: {{ .Values.aws.queue | quote }}
+  REPORTS_TABLE: {{ .Values.aws.table | quote }}
+  AWS_EC2_METADATA_DISABLED: "true"

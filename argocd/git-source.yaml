@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: git-source
+  namespace: argocd
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: git-source}
+  template:
+    metadata:
+      labels: {app: git-source}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: unpack
+          image: quay.io/argoproj/argocd:v3.4.0
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-ec", "mkdir -p /git/reports.git && tar -xzf /snapshot/reports.tar.gz -C /git/reports.git"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: repo, mountPath: /git}
+            - {name: snapshot, mountPath: /snapshot, readOnly: true}
+      containers:
+        - name: git
+          image: quay.io/argoproj/argocd:v3.4.0
+          imagePullPolicy: IfNotPresent
+          command: ["git", "daemon", "--export-all", "--strict-paths", "--base-path=/git", "--listen=0.0.0.0", "--port=9418", "/git/reports.git"]
+          ports:
+            - {containerPort: 9418}
+          readinessProbe:
+            tcpSocket: {port: 9418}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: repo, mountPath: /git, readOnly: true}
+      volumes:
+        - name: repo
+          emptyDir: {sizeLimit: 16Mi}
+        - name: snapshot
+          configMap: {name: reports-git-snapshot}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: git-source
+  namespace: argocd
+spec:
+  selector: {app: git-source}
+  ports:
+    - {port: 9418, targetPort: 9418}

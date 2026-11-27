@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: reports
+  namespace: argocd
+spec:
+  sourceRepos:
+    - git://git-source.argocd.svc.cluster.local:9418/reports.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: reports
+  namespaceResourceWhitelist:
+    - {group: "", kind: ConfigMap}
+    - {group: "", kind: Service}
+    - {group: apps, kind: Deployment}
+    - {group: discovery.k8s.io, kind: EndpointSlice}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: reports
+  namespace: argocd
+spec:
+  project: reports
+  source:
+    repoURL: git://git-source.argocd.svc.cluster.local:9418/reports.git
+    targetRevision: main
+    path: kubernetes/charts/reports
+    helm:
+      releaseName: reports
+      parameters:
+        - name: aws.address
+          value: "MINISTACK_PRIVATE_IP"
+          forceString: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: reports
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false

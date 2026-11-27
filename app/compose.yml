@@ -1,0 +1,45 @@
+name: devops-lab-reports
+
+x-runtime: &runtime
+  environment:
+    REPORTS_AWS_ENDPOINT: http://ministack:4566
+    AWS_EC2_METADATA_DISABLED: "true"
+  networks:
+    - backend
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  api:
+    <<: *runtime
+    build:
+      context: .
+      target: api
+    ports:
+      - "127.0.0.1:${REPORTS_API_PORT:-8080}:8080"
+    mem_limit: 256m
+    cpus: 1
+  worker:
+    <<: *runtime
+    build:
+      context: .
+      target: worker
+    stop_grace_period: 30s
+    mem_limit: 192m
+    cpus: 0.5
+  tests:
+    <<: *runtime
+    profiles: ["tests"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    build:
+      context: .
+      target: tests
+
+networks:
+  backend:
+    external: true
+    name: ${REPORTS_NETWORK:-devops-lab-ministack-recovery_default}

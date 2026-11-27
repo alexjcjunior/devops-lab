@@ -1,0 +1,25 @@
+aws:
+  endpoint: http://ministack:4566
+  bucket: devops-lab-relatorios
+  queue: devops-lab-relatorios-fila
+  table: devops-lab-relatorios-indice
+  existingSecret: reports-local-aws
+  address: ""
+api:
+  replicas: 1
+  image: reports-api:1.0.0-kind.1
+  resources:
+    requests: {cpu: 100m, memory: 80Mi}
+    limits: {cpu: "1", memory: 256Mi}
+worker:
+  replicas: 1
+  image: reports-worker:1.0.0-kind.1
+  resources:
+    requests: {cpu: 50m, memory: 64Mi}
+    limits: {cpu: 500m, memory: 192Mi}
+nginx:
+  image: reports-nginx:1.28.0-kind.1
+  nodePort: 30080
+  resources:
+    requests: {cpu: 20m, memory: 24Mi}
+    limits: {cpu: 200m, memory: 64Mi}

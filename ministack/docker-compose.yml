@@ -1,0 +1,26 @@
+name: devops-lab-ministack-recovery
+services:
+  ministack:
+    image: ministackorg/ministack@sha256:e4df975ccacaf75363b297cc0aad5770752f99857160b5d4a1a97f8d1554f443
+    container_name: ministack
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      PERSIST_STATE: "1"
+      LOCALSTACK_PERSISTENCE: "1"
+      STATE_DIR: /var/lib/ministack/state
+      S3_PERSIST: "1"
+      S3_DATA_DIR: /var/lib/ministack/s3
+    volumes:
+      - ministack_state:/var/lib/ministack/state
+      - ministack_s3:/var/lib/ministack/s3
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  ministack_state:
+    name: devops-lab-ministack-state
+    external: true
+  ministack_s3:
+    name: devops-lab-ministack-s3
+    external: true

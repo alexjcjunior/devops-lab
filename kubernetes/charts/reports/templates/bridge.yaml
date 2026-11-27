@@ -1,0 +1,23 @@
+{{- if .Values.aws.address }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: ministack
+spec:
+  ports:
+    - {name: aws, port: 4566, protocol: TCP}
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: ministack-docker
+  labels:
+    kubernetes.io/service-name: ministack
+    endpointslice.kubernetes.io/managed-by: devops-lab
+addressType: IPv4
+ports:
+  - {name: aws, port: 4566, protocol: TCP}
+endpoints:
+  - addresses: [{{ .Values.aws.address | quote }}]
+    conditions: {ready: true}
+{{- end }}

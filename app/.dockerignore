@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!requirements.txt
+!requirements-test.txt
+!reports/
+!reports/**
+!tests/
+!tests/**
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.tfstate*
+**/*.tfplan*
+**/*.pem
+**/*.key
+**/credentials
